@@ -548,6 +548,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.010", date: "2026-12-01", items: ["[자산]·[캘린더]에도 제품군 칩 추가: 장비가 많은 분류(SKILL)를 고르면 LIM·MU·LGH·LAAS 등으로 한 번 더 거름. 캘린더는 달력·장비별 보기 모두 적용"] },
   { v: "v1.009", date: "2026-12-01", items: ["데모 신청: 장비가 많은 분류(예: SKILL 41대)를 고르면 아래에 제품군 칩이 한 줄 더 나옴. 라벨 기준으로 LIM·MU·LGH·LAAS·AMT·EC·EZ-IV 등과 ‘그 밖’으로 한 번 더 거를 수 있음"] },
   { v: "v1.008", date: "2026-11-26", items: ["물류·회수·이동 요청 메시지: 배차를 ‘요청’하는 문안이라 아직 정해지지 않은 항목은 ‘(입력 필요)’ 대신 빈칸으로 둠. 배차 정보를 채우라는 안내 상자 삭제. 관리자용 [배차 정보 입력]은 창 아래 왼쪽 버튼으로", "출발·도착 시간이 비어 있으면 도착(회수) 희망일을 ‘(희망)’으로 넣음. 시간을 안 고르면 날짜만 표시"] },
   { v: "v1.007", date: "2026-11-26", items: ["[물류] 물류·회수·이동 요청 메시지를 신청자도 본인 신청 건에서 열고 복사할 수 있게 함. 배차 정보 입력과 진행 단계 변경은 지금처럼 장비 관리자만", "신청자용 안내: ‘(입력 필요)’ 항목은 복사한 뒤 직접 채워서 보내고, 보낸 뒤 장비 관리자에게 알려 주세요"] },
@@ -1037,7 +1038,7 @@ function groupByModel(list) {
   return [...m.entries()].map(([k, items]) => ({ k, items }));
 }
 let eqSel = null;   // 장비 여러 대 선택 모드 (관리자). null이면 꺼짐
-let filters = { eqQ: "", eqCat: "", eqLoc: "", eqSt: "", eqX: "", ledgerQ: "", ledgerSt: "open", lgMine: false, lgShip: false, lgLater: false };
+let filters = { eqQ: "", eqCat: "", eqFam: "", eqLoc: "", eqSt: "", eqX: "", ledgerQ: "", ledgerSt: "open", lgMine: false, lgShip: false, lgLater: false };
 // 기본 사용 기간: 3일 (시작일 포함, 시작일 + 2일). 반납 예정일을 직접 고르면 그 값을 유지한다
 const DEFAULT_DAYS = 3;
 const defaultDue = start => addDays(start, DEFAULT_DAYS - 1);
@@ -1046,17 +1047,19 @@ let pickF = { q: "", cat: "", loc: "", avail: false, fam: "" };
 // 제품군: 라벨에서 끝 번호를 뺀 것 (LAAS1 → LAAS, EZ-IV 1 → EZ-IV). 분류 안 장비가 많을 때 한 번 더 거른다
 const FAM_MIN = 12;           // 분류 안 장비가 이보다 많으면 제품군 칩을 보여 준다
 const famOf = e => String(e.label || "").trim().replace(/[\s-]*\d+$/, "").toUpperCase() || "";
-function famChips(cat) {
+function famChips(cat, scope = "req", cur = pickF.fam) {
   const live = equipment.filter(e => e.status !== "retired" && e.category === cat);
   if (!cat || live.length <= FAM_MIN) return "";
   const cnt = {}; live.forEach(e => { const f = famOf(e); cnt[f] = (cnt[f] || 0) + 1; });
   const fams = Object.keys(cnt).filter(f => f && cnt[f] >= 2).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b));
   const other = live.length - fams.reduce((n, f) => n + cnt[f], 0);
-  const chip = (v, t, n) => `<button type="button" class="cat-chip sm" data-act="famChip" data-v="${esc(v)}" aria-pressed="${pickF.fam === v}">${esc(t)} <span class="n">${n}</span></button>`;
+  const chip = (v, t, n) => `<button type="button" class="cat-chip sm" data-act="famChip" data-scope="${scope}" data-v="${esc(v)}" aria-pressed="${cur === v}">${esc(t)} <span class="n">${n}</span></button>`;
   return `<div class="cat-chips fam-chips" role="group" aria-label="제품군">${chip("", "전체", live.length)}${fams.map(f => chip(f, f, cnt[f])).join("")}${other ? chip("__other", "그 밖", other) : ""}</div>`;
 }
+// 제품군 거르기: fam 이 "__other" 면 2대 이상 묶이지 않은 라벨만
+const famHit = (e, cat, fam) => !fam || (fam === "__other" ? !famKnown(cat).has(famOf(e)) : famOf(e) === fam);
 const famKnown = cat => { const cnt = {}; equipment.filter(e => e.status !== "retired" && e.category === cat).forEach(e => { const f = famOf(e); cnt[f] = (cnt[f] || 0) + 1; }); return new Set(Object.keys(cnt).filter(f => f && cnt[f] >= 2)); };
-let cal = { ym: todayStr().slice(0, 7), mode: "month", mine: false, loc: "", cat: "", q: "" };
+let cal = { ym: todayStr().slice(0, 7), mode: "month", mine: false, loc: "", cat: "", q: "", fam: "" };
 // 캘린더 장비 검색: 장비 이름·라벨·내부 ID·모델에 검색어가 들어 있으면 보인다 (대소문자·띄어쓰기 무시)
 const calHit = e => { const q = cal.q.trim().toLowerCase().replace(/\s+/g, ""); if (!q) return true; if (!e) return false;
   return [e.name, e.label, e.internal_id, e.model].some(v => String(v || "").toLowerCase().replace(/\s+/g, "").includes(q)); };
@@ -1472,6 +1475,7 @@ function calLoans(anyCat) {
   return loans.filter(l => l.status !== "cancelled"
     && (!cal.mine || l.requester_id === me.id)
     && (anyCat || !cal.cat || eqById(l.equipment_id)?.category === cal.cat)
+    && (anyCat || !cal.fam || famHit(eqById(l.equipment_id) || {}, cal.cat, cal.fam))
     && (!cal.loc || locGroup(eqById(l.equipment_id)?.location) === cal.loc)
     && calHit(eqById(l.equipment_id)))
     .sort((a, b) => a.start_date.localeCompare(b.start_date) || a.loan_no.localeCompare(b.loan_no) || loanEqCmp(a, b));
@@ -1499,11 +1503,12 @@ function vCal() {
     <label class="check"><input type="checkbox" id="calMine" ${cal.mine ? "checked" : ""}> 내 신청만</label>
   </div>
   ${catChips("cal", cal.cat, catN)}
+  ${famChips(cal.cat, "cal", cal.fam)}
   <div class="legend"><span><i class="c-reserved"></i>예약</span><span><i class="c-out"></i>출고</span><span><i class="c-overdue"></i>연체</span><span><i class="c-checking"></i>반납 확인 중</span><span><i class="c-done"></i>반납 완료</span><span class="meta">· 이번 달 ${new Set(monthLoans.map(l => l.loan_no)).size}건, 장비 ${monthLoans.length}대</span></div>`;
 
   if (cal.mode === "equip") {
     const days = []; for (let d = new Date(first); d <= last; d.setDate(d.getDate() + 1)) days.push(new Date(d));
-    const eqs = equipment.filter(e => e.status !== "retired" && (!cal.loc || locGroup(e.location) === cal.loc) && (!cal.cat || e.category === cal.cat) && calHit(e))
+    const eqs = equipment.filter(e => e.status !== "retired" && (!cal.loc || locGroup(e.location) === cal.loc) && (!cal.cat || e.category === cal.cat) && famHit(e, cal.cat, cal.fam) && calHit(e))
       .filter(e => !cal.mine || monthLoans.some(l => l.equipment_id === e.id))
       .sort(eqCmp);
     // 대여 기간은 칸을 합쳐(colspan) 막대 하나로 그린다. 막대 안에 신청자·고객사를 넣고, 좁으면 말줄임
@@ -1761,11 +1766,11 @@ function vEquip() {
   // 실사·정리용 필터(관리자): 관리자 점검 기록 없음, 자산번호 없음. 폐기 장비는 뺀다
   const X_TEST = { nocheck: e => e.status !== "retired" && e.last_check_source !== "admin", noasset: e => e.status !== "retired" && !assetNo(e) };
   const xTest = me.isAdmin && X_TEST[filters.eqX];
-  const list = equipment.filter(e => (!xTest || xTest(e)) && (!filters.eqSt || e.status === filters.eqSt) && (!filters.eqCat || e.category === filters.eqCat) && (!filters.eqLoc || locGroup(e.location) === filters.eqLoc) && (!q || `${e.internal_id || ""} ${e.label || ""} ${e.asset_no} ${e.name} ${e.model || ""} ${e.item_no} ${e.serial_no} ${e.location}`.toLowerCase().includes(q))).sort(eqCmp);
+  const list = equipment.filter(e => (!xTest || xTest(e)) && (!filters.eqSt || e.status === filters.eqSt) && (!filters.eqCat || e.category === filters.eqCat) && famHit(e, filters.eqCat, filters.eqFam) && (!filters.eqLoc || locGroup(e.location) === filters.eqLoc) && (!q || `${e.internal_id || ""} ${e.label || ""} ${e.asset_no} ${e.name} ${e.model || ""} ${e.item_no} ${e.serial_no} ${e.location}`.toLowerCase().includes(q))).sort(eqCmp);
   const t = todayStr();
   const byLoc = [...LOCS, "기타"].map(k => [k, equipment.filter(e => locGroup(e.location) === k && e.status !== "retired").length]);
   const needRepair = equipment.filter(e => e.status === "repair").length, nPartial = equipment.filter(e => e.status === "partial").length;
-  const anyF = !!(filters.eqQ.trim() || filters.eqCat || filters.eqLoc || filters.eqSt || xTest);
+  const anyF = !!(filters.eqQ.trim() || filters.eqCat || filters.eqFam || filters.eqLoc || filters.eqSt || xTest);
   const xCard = (k, label) => { const n = equipment.filter(X_TEST[k]).length;
     return `<button class="stat stat-btn ${filters.eqX === k ? "on" : ""}" data-act="eqCard" data-k="x:${k}" aria-pressed="${filters.eqX === k}"><b>${n}</b><span>${label}</span></button>`; };
   return `
@@ -1782,7 +1787,7 @@ function vEquip() {
     <select id="eqLoc"><option value="">전체 위치</option>${[...LOCS, "기타"].map(c => `<option ${filters.eqLoc === c ? "selected" : ""}>${c}</option>`).join("")}</select>
     <button class="btn" data-act="eqReset" ${anyF ? "" : "disabled"}>필터 초기화</button>
   </div>
-  <div class="chip-bar">${catChips("eq", filters.eqCat)}
+  <div class="chip-bar"><div style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px">${catChips("eq", filters.eqCat)}${famChips(filters.eqCat, "eq", filters.eqFam)}</div>
     <div class="toolbar chip-acts"><button class="btn" data-act="scanQR">QR 찍기</button>${me.isAdmin ? `<button class="btn" data-act="eqSelMode">${eqSel ? "선택 끝내기" : "여러 대 선택"}</button><button class="btn pri" data-act="eqNew">장비 등록</button>` : ""}</div></div>
   ${anyF ? `<p class="meta" style="margin:-4px 0 0">${list.length}대 표시 중${filters.eqSt ? ` · ${esc(EQ_STATUS[filters.eqSt]?.[0] || filters.eqSt)}만` : ""}${xTest ? (filters.eqX === "nocheck" ? " · 관리자 점검 없음만" : " · 자산번호 없음만") : ""}</p>` : ""}
   ${equipment.length === 0 ? `<div class="panel"><div class="empty">아직 등록된 장비가 없어요. ${me.isAdmin ? "‘장비 등록’으로 첫 장비를 추가해 주세요." : "장비 관리자가 장비를 등록하면 여기에 나타나요."}</div></div>` : `
@@ -3318,22 +3323,24 @@ document.addEventListener("click", e => {
     case "lgGrp": lgOpen.has(a.dataset.k) ? lgOpen.delete(a.dataset.k) : lgOpen.add(a.dataset.k); render(); break;
     case "catChip": {
       const v = a.dataset.v;
-      if (a.dataset.scope === "eq") { filters.eqCat = v; render(); break; }
-      if (a.dataset.scope === "cal") { cal.cat = v; render(); break; }
+      if (a.dataset.scope === "eq") { filters.eqCat = v; filters.eqFam = ""; render(); break; }
+      if (a.dataset.scope === "cal") { cal.cat = v; cal.fam = ""; render(); break; }
       pickF.cat = v; pickF.fam = "";   // 신청 화면은 입력한 내용을 지키려고 다시 그리지 않는다
       a.parentElement.querySelectorAll(".cat-chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
       { const fb = $("#famBox"); if (fb) fb.innerHTML = famChips(v); }
       applyPickFilter(); break;
     }
     case "famChip": {
+      if (a.dataset.scope === "eq") { filters.eqFam = a.dataset.v; render(); break; }
+      if (a.dataset.scope === "cal") { cal.fam = a.dataset.v; render(); break; }
       pickF.fam = a.dataset.v;
       a.parentElement.querySelectorAll(".cat-chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === pickF.fam)));
       applyPickFilter(); break;
     }
-    case "eqReset": Object.assign(filters, { eqQ: "", eqCat: "", eqLoc: "", eqSt: "", eqX: "" }); render(); break;
+    case "eqReset": Object.assign(filters, { eqQ: "", eqCat: "", eqFam: "", eqLoc: "", eqSt: "", eqX: "" }); render(); break;
     case "eqCard": {
       const [t, v] = a.dataset.k.split(":");
-      if (t === "all") Object.assign(filters, { eqQ: "", eqCat: "", eqLoc: "", eqSt: "", eqX: "" });
+      if (t === "all") Object.assign(filters, { eqQ: "", eqCat: "", eqFam: "", eqLoc: "", eqSt: "", eqX: "" });
       else if (t === "loc") { filters.eqLoc = filters.eqLoc === v ? "" : v; filters.eqSt = ""; }
       else if (t === "st") { filters.eqSt = filters.eqSt === v ? "" : v; filters.eqLoc = ""; filters.eqX = ""; }
       else if (t === "x") { filters.eqX = filters.eqX === v ? "" : v; filters.eqSt = ""; }
@@ -3417,7 +3424,7 @@ document.addEventListener("change", e => {
   const ex = e.target.dataset?.ext;
   if (ex) { const n = $("#" + ex); if (!n) return; if (e.target.value === "__etc") { if (EXT_ORGS.includes(n.value)) n.value = ""; n.hidden = false; n.focus(); } else { n.value = e.target.value; n.hidden = true; } return; }
   const id = e.target.id;
-  if (id === "eqCat") { filters.eqCat = e.target.value; render(); }
+  if (id === "eqCat") { filters.eqCat = e.target.value; filters.eqFam = ""; render(); }
   else if (id === "eqLoc") { filters.eqLoc = e.target.value; render(); }
   else if (id === "calLoc") { cal.loc = e.target.value; render(); }
   else if (id === "calMine") { cal.mine = e.target.checked; render(); }
