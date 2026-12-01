@@ -161,6 +161,7 @@ h3{font-size:14px;margin:0;font-weight:600}
 .busy-pill{border:0;cursor:pointer;font:inherit;font-size:12px;white-space:normal;text-align:left;line-height:1.4;max-width:60%}.busy-pill:hover{text-decoration:underline}
 @media (max-width:640px){.hg-item:has(.busy-pill){flex-wrap:wrap}.hg-item:has(.busy-pill) .main{flex:1 1 calc(100% - 90px)}.hg-item .busy-pill{order:3;max-width:100%;margin-top:2px}}
 .t-ok{color:var(--ok)}
+.fam-chips{margin-top:-2px;padding-left:10px;border-left:2px solid var(--accent-soft)}.cat-chip.sm{font-size:12.5px;padding:3px 10px;min-height:0;background:transparent;box-shadow:inset 0 0 0 1px var(--accent-soft)}.fam-chips .cat-chip.sm[aria-pressed="true"]{background:var(--accent);color:#fff;box-shadow:none}
 .mine-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:640px){.hg-h:has(.mine-act){flex-wrap:wrap}.hg-h .mine-act{width:100%;justify-content:flex-start;margin-top:6px}}
 .lg-chips{display:flex;flex-direction:column;gap:8px}
@@ -547,6 +548,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.009", date: "2026-12-01", items: ["데모 신청: 장비가 많은 분류(예: SKILL 41대)를 고르면 아래에 제품군 칩이 한 줄 더 나옴. 라벨 기준으로 LIM·MU·LGH·LAAS·AMT·EC·EZ-IV 등과 ‘그 밖’으로 한 번 더 거를 수 있음"] },
   { v: "v1.008", date: "2026-11-26", items: ["물류·회수·이동 요청 메시지: 배차를 ‘요청’하는 문안이라 아직 정해지지 않은 항목은 ‘(입력 필요)’ 대신 빈칸으로 둠. 배차 정보를 채우라는 안내 상자 삭제. 관리자용 [배차 정보 입력]은 창 아래 왼쪽 버튼으로", "출발·도착 시간이 비어 있으면 도착(회수) 희망일을 ‘(희망)’으로 넣음. 시간을 안 고르면 날짜만 표시"] },
   { v: "v1.007", date: "2026-11-26", items: ["[물류] 물류·회수·이동 요청 메시지를 신청자도 본인 신청 건에서 열고 복사할 수 있게 함. 배차 정보 입력과 진행 단계 변경은 지금처럼 장비 관리자만", "신청자용 안내: ‘(입력 필요)’ 항목은 복사한 뒤 직접 채워서 보내고, 보낸 뒤 장비 관리자에게 알려 주세요"] },
   { v: "v1.006", date: "2026-11-26", db: "033_user_last_seen.sql", items: ["관리자 [사용자] 화면에 ‘최근 접속’ 열 추가: 앱을 열어 둔 마지막 시각(로그인 갱신 기준, 약 1시간 단위)과 ‘오늘·N일 전’. 머리글을 눌러 정렬. 로그인을 유지한 채 쓰는 사람도 실제로 언제 들어왔는지 볼 수 있음"] },
@@ -1040,7 +1042,20 @@ let filters = { eqQ: "", eqCat: "", eqLoc: "", eqSt: "", eqX: "", ledgerQ: "", l
 const DEFAULT_DAYS = 3;
 const defaultDue = start => addDays(start, DEFAULT_DAYS - 1);
 let draft = { start: todayStr(), due: defaultDue(todayStr()), dueSet: false, picks: new Set() };
-let pickF = { q: "", cat: "", loc: "", avail: false };
+let pickF = { q: "", cat: "", loc: "", avail: false, fam: "" };
+// 제품군: 라벨에서 끝 번호를 뺀 것 (LAAS1 → LAAS, EZ-IV 1 → EZ-IV). 분류 안 장비가 많을 때 한 번 더 거른다
+const FAM_MIN = 12;           // 분류 안 장비가 이보다 많으면 제품군 칩을 보여 준다
+const famOf = e => String(e.label || "").trim().replace(/[\s-]*\d+$/, "").toUpperCase() || "";
+function famChips(cat) {
+  const live = equipment.filter(e => e.status !== "retired" && e.category === cat);
+  if (!cat || live.length <= FAM_MIN) return "";
+  const cnt = {}; live.forEach(e => { const f = famOf(e); cnt[f] = (cnt[f] || 0) + 1; });
+  const fams = Object.keys(cnt).filter(f => f && cnt[f] >= 2).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b));
+  const other = live.length - fams.reduce((n, f) => n + cnt[f], 0);
+  const chip = (v, t, n) => `<button type="button" class="cat-chip sm" data-act="famChip" data-v="${esc(v)}" aria-pressed="${pickF.fam === v}">${esc(t)} <span class="n">${n}</span></button>`;
+  return `<div class="cat-chips fam-chips" role="group" aria-label="제품군">${chip("", "전체", live.length)}${fams.map(f => chip(f, f, cnt[f])).join("")}${other ? chip("__other", "그 밖", other) : ""}</div>`;
+}
+const famKnown = cat => { const cnt = {}; equipment.filter(e => e.status !== "retired" && e.category === cat).forEach(e => { const f = famOf(e); cnt[f] = (cnt[f] || 0) + 1; }); return new Set(Object.keys(cnt).filter(f => f && cnt[f] >= 2)); };
 let cal = { ym: todayStr().slice(0, 7), mode: "month", mine: false, loc: "", cat: "", q: "" };
 // 캘린더 장비 검색: 장비 이름·라벨·내부 ID·모델에 검색어가 들어 있으면 보인다 (대소문자·띄어쓰기 무시)
 const calHit = e => { const q = cal.q.trim().toLowerCase().replace(/\s+/g, ""); if (!q) return true; if (!e) return false;
@@ -1944,7 +1959,7 @@ function vRequest() {
     const detail = od ? `반납 예정일(${fmtD(od.due_date)})이 지났는데 아직 돌아오지 않았어요.` : c.length ? (() => { const nf = nextFreeStart(e.id, start, due);
       return `${c.map(x => `${fmtD(x.start_date)}–${fmtD(x.due_date)}`).slice(0, 2).join(", ")}${c.length > 2 ? ` 외 ${c.length - 2}건` : ""} 예약돼 있어요.${nf ? ` ${fmtD(nf)}부터 쓸 수 있어요.` : ""}`; })() : "";
     const hay = `${e.name} ${e.model || ""} ${e.internal_id || ""} ${e.label || ""} ${e.asset_no} ${e.item_no} ${e.serial_no} ${e.location} ${e.category}`.toLowerCase();
-    return `<label class="${blocked ? "off" : ""}" data-hay="${esc(hay)}" data-cat="${esc(e.category)}" data-loc="${esc(locGroup(e.location))}" data-ok="${blocked ? "0" : "1"}"><input type="checkbox" data-pick="${e.id}" ${draft.picks.has(e.id) ? "checked" : ""} ${blocked ? "disabled" : ""}>
+    return `<label class="${blocked ? "off" : ""}" data-hay="${esc(hay)}" data-cat="${esc(e.category)}" data-fam="${esc(famOf(e))}" data-loc="${esc(locGroup(e.location))}" data-ok="${blocked ? "0" : "1"}"><input type="checkbox" data-pick="${e.id}" ${draft.picks.has(e.id) ? "checked" : ""} ${blocked ? "disabled" : ""}>
       <div class="main">${child ? `${frontTag(e)}${showName ? ` <b class="sub">${esc(e.name)}</b>` : ""} ${backId(e)}` : `${frontTag(e)} <b>${esc(e.name)}</b> ${backId(e)}`}<div class="meta">${child ? "" : `${esc(catName(e.category))} · `}${esc(e.location)}</div>${blocked && detail ? `<div class="why">${esc(detail)}</div>` : ""}${!blocked && e.status === "partial" ? `<div class="why warn">구성품 누락${e.last_check_note ? `: ${esc(e.last_check_note.replace(/^\[아니오\][^\n]*\n?/, "").trim() || e.last_check_note)}` : ""}. 빠진 구성품을 확인하고 신청해 주세요.</div>` : ""}${compLine(e) ? `<div class="r2-comp" title="${esc(e.components)}"><span>구성품</span> ${esc(compLine(e))}</div>` : ""}</div>
       ${blocked ? `<span class="pill p-bad" title="${esc(title)}">${esc(why)}</span>` : e.status === "partial" ? `<span class="pill p-warn">구성품 누락</span>` : `<span class="pill p-ok">가능</span>`}</label>`;
   };
@@ -1982,6 +1997,7 @@ function vRequest() {
         <label class="check"><input type="checkbox" id="rAvail" ${pickF.avail ? "checked" : ""}> 가능한 장비만</label>
       </div>
       ${catChips("req", pickF.cat)}
+      <div id="famBox">${famChips(pickF.cat)}</div>
       <div class="pick" id="pickList">${pickHtml}<div class="empty" id="pickNone" hidden style="padding:12px">조건에 맞는 장비가 없어요. 검색어나 필터를 바꿔 주세요.</div></div>` : `<div class="empty">신청할 수 있는 장비가 없어요.</div>`}
       <div class="meta" id="pickCount"></div>
     </div>
@@ -2021,12 +2037,14 @@ function vRequest() {
 function applyPickFilter() {
   const list = $("#pickList"); if (!list) return;
   const q = pickF.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const famSet = pickF.fam ? famKnown(pickF.cat) : new Set();
   let shown = 0, total = 0;
   list.querySelectorAll("label[data-hay]").forEach(l => {
     total++;
     const picked = l.querySelector("input").checked;
     const ok = picked || ((!q.length || q.every(w => l.dataset.hay.includes(w)))
       && (!pickF.cat || l.dataset.cat === pickF.cat)
+      && (!pickF.fam || (pickF.fam === "__other" ? !famSet.has(l.dataset.fam) : l.dataset.fam === pickF.fam))
       && (!pickF.loc || l.dataset.loc === pickF.loc)
       && (!pickF.avail || l.dataset.ok === "1"));
     l.hidden = !ok; if (ok) shown++;
@@ -3302,8 +3320,14 @@ document.addEventListener("click", e => {
       const v = a.dataset.v;
       if (a.dataset.scope === "eq") { filters.eqCat = v; render(); break; }
       if (a.dataset.scope === "cal") { cal.cat = v; render(); break; }
-      pickF.cat = v;   // 신청 화면은 입력한 내용을 지키려고 다시 그리지 않는다
+      pickF.cat = v; pickF.fam = "";   // 신청 화면은 입력한 내용을 지키려고 다시 그리지 않는다
       a.parentElement.querySelectorAll(".cat-chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === v)));
+      { const fb = $("#famBox"); if (fb) fb.innerHTML = famChips(v); }
+      applyPickFilter(); break;
+    }
+    case "famChip": {
+      pickF.fam = a.dataset.v;
+      a.parentElement.querySelectorAll(".cat-chip").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === pickF.fam)));
       applyPickFilter(); break;
     }
     case "eqReset": Object.assign(filters, { eqQ: "", eqCat: "", eqLoc: "", eqSt: "", eqX: "" }); render(); break;
