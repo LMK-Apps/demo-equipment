@@ -162,6 +162,7 @@ h3{font-size:14px;margin:0;font-weight:600}
 @media (max-width:640px){.hg-item:has(.busy-pill){flex-wrap:wrap}.hg-item:has(.busy-pill) .main{flex:1 1 calc(100% - 90px)}.hg-item .busy-pill{order:3;max-width:100%;margin-top:2px}}
 .t-ok{color:var(--ok)}
 .fam-chips{margin-top:-2px;padding-left:10px;border-left:2px solid var(--accent-soft)}.cat-chip.sm{font-size:12.5px;padding:3px 10px;min-height:0;background:transparent;box-shadow:inset 0 0 0 1px var(--accent-soft)}.fam-chips .cat-chip.sm[aria-pressed="true"]{background:var(--accent);color:#fff;box-shadow:none}
+.st-table .num{text-align:right;white-space:nowrap}.st-late{cursor:pointer}.st-late.open .grp-arrow{transform:rotate(90deg)}.st-late-d td{background:var(--soft,#f6f7f5);padding:6px 12px}.late-item{padding:3px 0;font-size:13px;cursor:pointer}.late-item:hover{text-decoration:underline}
 .mine-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:640px){.hg-h:has(.mine-act){flex-wrap:wrap}.hg-h .mine-act{width:100%;justify-content:flex-start;margin-top:6px}}
 .lg-chips{display:flex;flex-direction:column;gap:8px}
@@ -548,6 +549,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.011", date: "2026-12-02", items: ["[통계] ‘사람별 연체’ 표 추가: 신청자마다 연체 건수, 전체 신청, 비율, 총 연체일, 최장 연체, 지금 연체 중인 대수. 3건 이상·30% 이상이면 ‘상습’ 배지. 줄을 누르면 장비별 내역(신청번호·반납 예정일·연체일)이 펼쳐지고, 내역을 누르면 신청 창이 열림. 기간 버튼(이번 달·3개월·올해·전체)을 따름"] },
   { v: "v1.010", date: "2026-12-01", items: ["[자산]·[캘린더]에도 제품군 칩 추가: 장비가 많은 분류(SKILL)를 고르면 LIM·MU·LGH·LAAS 등으로 한 번 더 거름. 캘린더는 달력·장비별 보기 모두 적용"] },
   { v: "v1.009", date: "2026-12-01", items: ["데모 신청: 장비가 많은 분류(예: SKILL 41대)를 고르면 아래에 제품군 칩이 한 줄 더 나옴. 라벨 기준으로 LIM·MU·LGH·LAAS·AMT·EC·EZ-IV 등과 ‘그 밖’으로 한 번 더 거를 수 있음"] },
   { v: "v1.008", date: "2026-11-26", items: ["물류·회수·이동 요청 메시지: 배차를 ‘요청’하는 문안이라 아직 정해지지 않은 항목은 ‘(입력 필요)’ 대신 빈칸으로 둠. 배차 정보를 채우라는 안내 상자 삭제. 관리자용 [배차 정보 입력]은 창 아래 왼쪽 버튼으로", "출발·도착 시간이 비어 있으면 도착(회수) 희망일을 ‘(희망)’으로 넣음. 시간을 안 고르면 날짜만 표시"] },
@@ -1665,7 +1667,33 @@ async function loadHistory(eqId, box) {
 }
 
 /* ---------- 통계 ---------- */
-let statP = "3m", statIdleOpen = false, statSort = { k: "days", dir: -1 };
+let statP = "3m", statIdleOpen = false, statSort = { k: "days", dir: -1 }, lateOpen = new Set();
+// 사람별 연체: 기간 안에 반납 예정일이 있는 신청 중 늦게 반납했거나 지금 연체 중인 것
+//   연체일 = 반납한 날(반납 신청에 적은 날) − 반납 예정일. 출고 중이면 오늘 − 반납 예정일
+function lateTable(ps, t, endOf) {
+  const ls = loans.filter(l => ["out", "checking", "done"].includes(l.status) && l.due_date >= ps && l.due_date < t);
+  const lateOf = l => Math.max(0, daysBetween(l.due_date, endOf(l)));
+  const by = new Map();
+  ls.forEach(l => { const k = l.requester_id || "?"; if (!by.has(k)) by.set(k, []); by.get(k).push(l); });
+  const rows = [...by.entries()].map(([uid, xs]) => {
+    const late = xs.filter(l => lateOf(l) > 0), nos = new Set(xs.map(l => l.loan_no)), lateNos = new Set(late.map(l => l.loan_no));
+    return { uid, late, req: nos.size, lateReq: lateNos.size, pct: nos.size ? Math.round(lateNos.size / nos.size * 100) : 0,
+      sum: late.reduce((n, l) => n + lateOf(l), 0), max: Math.max(0, ...late.map(lateOf)), now: late.filter(l => l.status === "out").length };
+  }).filter(r => r.lateReq).sort((a, b) => b.lateReq - a.lateReq || b.sum - a.sum || b.pct - a.pct);
+  const clean = by.size - rows.length;
+  const row = r => { const open = lateOpen.has(r.uid), hot = r.lateReq >= 3 && r.pct >= 30;
+    return `<tr class="st-late${open ? " open" : ""}" data-act="lateRow" data-k="${esc(r.uid)}" role="button" aria-expanded="${open}">
+      <td><span class="grp-arrow" aria-hidden="true">▸</span> <b>${esc(nameOf(r.uid) || "?")}</b>${hot ? ` <span class="pill p-bad">상습</span>` : ""}</td>
+      <td class="num"><b>${r.lateReq}</b>건</td><td class="num">${r.req}건</td><td class="num">${r.pct}%</td><td class="num">${r.sum}일</td><td class="num">${r.max}일</td>
+      <td class="num">${r.now ? `<span class="pill p-bad">${r.now}대</span>` : "–"}</td></tr>
+      ${open ? `<tr class="st-late-d"><td colspan="7">${r.late.sort((a, b) => b.due_date.localeCompare(a.due_date)).map(l => { const e = eqById(l.equipment_id) || {};
+        return `<div class="late-item" data-act="loanView" data-id="${l.id}" role="button">${frontTag(e)} ${esc(e.name || "")} · <span class="mono">${esc(l.loan_no)}</span> · 반납 예정 ${fmtD(l.due_date)} → <b class="t-bad">+${lateOf(l)}일</b>${l.status === "out" ? " · 지금 연체 중" : ""}${l.customer ? ` · ${esc(l.customer)}` : ""}</div>`; }).join("")}</td></tr>` : ""}`; };
+  return `<h3 style="margin:22px 0 6px">사람별 연체</h3>
+  <p class="meta" style="margin:0 0 8px">기간 안에 반납 예정일이 지난 신청 기준이에요. 연체일은 반납 신청에 적은 반납 날짜로 세요. 3건 이상이고 30% 이상이면 ‘상습’으로 표시해요. 줄을 누르면 장비별 내역이 보여요.</p>
+  <div class="tbl-wrap"><table class="st-table"><thead><tr><th>신청자</th><th class="num">연체</th><th class="num">전체 신청</th><th class="num">비율</th><th class="num">총 연체일</th><th class="num">최장</th><th class="num">지금 연체</th></tr></thead>
+  <tbody>${rows.map(row).join("") || `<tr><td colspan="7" class="empty">이 기간에 연체가 없어요.</td></tr>`}</tbody></table></div>
+  ${clean ? `<p class="meta" style="margin:6px 0 0">연체 없는 신청자 ${clean}명</p>` : ""}`;
+}
 // 통계 장비 표 정렬: 키별 비교 함수. 글자는 오름차순, 숫자·날짜는 내림차순이 기본
 const STAT_COLS = [
   ["name", "장비", (a, b) => (a.e.name || "").localeCompare(b.e.name || "", "ko") || eqCmp(a.e, b.e), 1],
@@ -1745,6 +1773,7 @@ function vStats() {
     ${rank("고객사·기관별 신청 (상위 8)", groups(l => l.customer.trim()), "건")}
     ${rank("신청자별 신청 (상위 8)", groups(l => nameOf(l.requester_id)), "건")}
   </div>
+  ${lateTable(ps, t, endOf)}
   <p class="meta">가동률 = 사용 일수 ÷ 기간 일수 (예약은 넣지 않아요). 장비를 누르면 상세와 이력을 볼 수 있어요.</p>`;
 }
 
@@ -3301,6 +3330,7 @@ document.addEventListener("click", e => {
     case "exitEdit": exitEdit(); break;
     case "statP": statP = a.dataset.v; render(); break;
     case "statIdle": statIdleOpen = !statIdleOpen; render(); break;
+    case "lateRow": { const k = a.dataset.k; lateOpen.has(k) ? lateOpen.delete(k) : lateOpen.add(k); render(); break; }
     case "statSort": { const c = STAT_COLS.find(x => x[0] === a.dataset.k); statSort = statSort.k === c[0] ? { k: c[0], dir: -statSort.dir } : { k: c[0], dir: c[3] }; render(); break; }
     case "calPrev": case "calNext": { const [y, m] = cal.ym.split("-").map(Number); const d = new Date(y, m - 1 + (a.dataset.act === "calNext" ? 1 : -1), 1); cal.ym = `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; render(); break; }
     case "calToday": cal.ym = todayStr().slice(0, 7); render(); break;
