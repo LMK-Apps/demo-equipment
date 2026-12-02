@@ -143,9 +143,9 @@ h3{font-size:14px;margin:0;font-weight:600}
 .st-more td{cursor:pointer;background:var(--sunk);color:var(--muted)}.st-more td b{color:var(--fg)}.st-more .lg-toggle{margin-left:8px}.st-more.open .grp-arrow{transform:rotate(90deg)}
 .viewbar{position:sticky;top:0;z-index:60;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:7px 12px;background:var(--warn-soft);color:var(--warn);font-size:13.5px}.viewbar b{color:var(--fg)}
 .mv-lines{display:flex;flex-direction:column;gap:4px;margin:6px 0 0 6px}.mv-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.why.warn{color:var(--warn,#9a6700)}
-.nt-wrap{margin:0 0 18px;padding:0 0 12px;border-bottom:1px solid var(--line,#e5e7e3)}
-.nt-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}.nt-head h3{margin:0;font-size:13px;color:var(--mut,#5f6b66);font-weight:600}
+.why.warn{color:var(--warn)}
+.nt-wrap{margin:0 0 18px;padding:0 0 12px;border-bottom:1px solid var(--line)}
+.nt-head{display:flex;align-items:center;gap:8px;margin-bottom:4px}.nt-head h3{margin:0;font-size:13px;color:var(--muted);font-weight:600}
 .nt-head .btn.sm{padding:3px 9px;font-size:12px}
 .nt-list{display:flex;flex-direction:column}
 .nt-item{padding:5px 0;cursor:pointer}
@@ -153,8 +153,8 @@ h3{font-size:14px;margin:0;font-weight:600}
 .nt-top{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.nt-title{font-size:13.5px;font-weight:600}.nt-date{margin-left:auto;font-size:12px}
 .nt-top .pill{font-size:11px;padding:0 6px}
 .nt-new{font-size:9.5px;font-weight:700;color:#fff;background:#d93025;border-radius:4px;padding:0 4px;letter-spacing:.3px}
-.nt-body{margin-top:1px;color:var(--mut,#5f6b66);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
-.nt-item.imp .nt-title{color:var(--bad,#b42318)}
+.nt-body{margin-top:1px;color:var(--muted);font-size:12.5px;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-line}
+.nt-item.imp .nt-title{color:var(--bad)}
 .nt-wrap .empty{padding:4px 0;font-size:12.5px;text-align:left}
 .nt-wrap .linkbtn{font-size:12.5px}
 .nt-full{white-space:pre-wrap;line-height:1.7;margin:8px 0 4px;word-break:break-word}
@@ -162,7 +162,8 @@ h3{font-size:14px;margin:0;font-weight:600}
 @media (max-width:640px){.hg-item:has(.busy-pill){flex-wrap:wrap}.hg-item:has(.busy-pill) .main{flex:1 1 calc(100% - 90px)}.hg-item .busy-pill{order:3;max-width:100%;margin-top:2px}}
 .t-ok{color:var(--ok)}
 .fam-chips{margin-top:-2px;padding-left:10px;border-left:2px solid var(--accent-soft)}.cat-chip.sm{font-size:12.5px;padding:3px 10px;min-height:0;background:transparent;box-shadow:inset 0 0 0 1px var(--accent-soft)}.fam-chips .cat-chip.sm[aria-pressed="true"]{background:var(--accent);color:#fff;box-shadow:none}
-.st-table .num{text-align:right;white-space:nowrap}.st-late{cursor:pointer}.st-late.open .grp-arrow{transform:rotate(90deg)}.st-late-d td{background:var(--soft,#f6f7f5);padding:6px 12px}.late-item{padding:3px 0;font-size:13px;cursor:pointer}.late-item:hover{text-decoration:underline}
+.st-table .num{text-align:right;white-space:nowrap}.st-late{cursor:pointer}.st-late.open .grp-arrow{transform:rotate(90deg)}.st-late-d td{background:var(--sunk);padding:6px 12px}.late-item{padding:4px 0;font-size:13px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
+.st-late .lt-sub{display:none;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;white-space:normal;word-break:keep-all}@media (max-width:640px){.st-table .lt-hide{display:none}.st-late .lt-sub{display:block}}.late-item:hover{text-decoration:underline}
 .mine-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:640px){.hg-h:has(.mine-act){flex-wrap:wrap}.hg-h .mine-act{width:100%;justify-content:flex-start;margin-top:6px}}
 .lg-chips{display:flex;flex-direction:column;gap:8px}
@@ -549,6 +550,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.012", date: "2026-12-02", items: ["다크 모드: 통계 ‘사람별 연체’ 펼친 내역의 흰 배경·글자 안 보임 수정. 공지사항 등 몇 곳의 색을 다크 모드 색으로 맞춤", "휴대폰: 사람별 연체 표를 신청자·연체·지금 연체 3열로 줄이고, 전체 신청·비율·총 연체일·최장은 연체 칸 아래 작은 글자로. 펼친 내역은 줄바꿈"] },
   { v: "v1.011", date: "2026-12-02", items: ["[통계] ‘사람별 연체’ 표 추가: 신청자마다 연체 건수, 전체 신청, 비율, 총 연체일, 최장 연체, 지금 연체 중인 대수. 3건 이상·30% 이상이면 ‘상습’ 배지. 줄을 누르면 장비별 내역(신청번호·반납 예정일·연체일)이 펼쳐지고, 내역을 누르면 신청 창이 열림. 기간 버튼(이번 달·3개월·올해·전체)을 따름"] },
   { v: "v1.010", date: "2026-12-01", items: ["[자산]·[캘린더]에도 제품군 칩 추가: 장비가 많은 분류(SKILL)를 고르면 LIM·MU·LGH·LAAS 등으로 한 번 더 거름. 캘린더는 달력·장비별 보기 모두 적용"] },
   { v: "v1.009", date: "2026-12-01", items: ["데모 신청: 장비가 많은 분류(예: SKILL 41대)를 고르면 아래에 제품군 칩이 한 줄 더 나옴. 라벨 기준으로 LIM·MU·LGH·LAAS·AMT·EC·EZ-IV 등과 ‘그 밖’으로 한 번 더 거를 수 있음"] },
@@ -1684,13 +1686,13 @@ function lateTable(ps, t, endOf) {
   const row = r => { const open = lateOpen.has(r.uid), hot = r.lateReq >= 3 && r.pct >= 30;
     return `<tr class="st-late${open ? " open" : ""}" data-act="lateRow" data-k="${esc(r.uid)}" role="button" aria-expanded="${open}">
       <td><span class="grp-arrow" aria-hidden="true">▸</span> <b>${esc(nameOf(r.uid) || "?")}</b>${hot ? ` <span class="pill p-bad">상습</span>` : ""}</td>
-      <td class="num"><b>${r.lateReq}</b>건</td><td class="num">${r.req}건</td><td class="num">${r.pct}%</td><td class="num">${r.sum}일</td><td class="num">${r.max}일</td>
+      <td class="num"><b>${r.lateReq}</b>건<span class="lt-sub">${r.req}건 중 ${r.pct}% · 총 ${r.sum}일 · 최장 ${r.max}일</span></td><td class="num lt-hide">${r.req}건</td><td class="num lt-hide">${r.pct}%</td><td class="num lt-hide">${r.sum}일</td><td class="num lt-hide">${r.max}일</td>
       <td class="num">${r.now ? `<span class="pill p-bad">${r.now}대</span>` : "–"}</td></tr>
       ${open ? `<tr class="st-late-d"><td colspan="7">${r.late.sort((a, b) => b.due_date.localeCompare(a.due_date)).map(l => { const e = eqById(l.equipment_id) || {};
         return `<div class="late-item" data-act="loanView" data-id="${l.id}" role="button">${frontTag(e)} ${esc(e.name || "")} · <span class="mono">${esc(l.loan_no)}</span> · 반납 예정 ${fmtD(l.due_date)} → <b class="t-bad">+${lateOf(l)}일</b>${l.status === "out" ? " · 지금 연체 중" : ""}${l.customer ? ` · ${esc(l.customer)}` : ""}</div>`; }).join("")}</td></tr>` : ""}`; };
   return `<h3 style="margin:22px 0 6px">사람별 연체</h3>
   <p class="meta" style="margin:0 0 8px">기간 안에 반납 예정일이 지난 신청 기준이에요. 연체일은 반납 신청에 적은 반납 날짜로 세요. 3건 이상이고 30% 이상이면 ‘상습’으로 표시해요. 줄을 누르면 장비별 내역이 보여요.</p>
-  <div class="tbl-wrap"><table class="st-table"><thead><tr><th>신청자</th><th class="num">연체</th><th class="num">전체 신청</th><th class="num">비율</th><th class="num">총 연체일</th><th class="num">최장</th><th class="num">지금 연체</th></tr></thead>
+  <div class="tbl-wrap"><table class="st-table"><thead><tr><th>신청자</th><th class="num">연체</th><th class="num lt-hide">전체 신청</th><th class="num lt-hide">비율</th><th class="num lt-hide">총 연체일</th><th class="num lt-hide">최장</th><th class="num">지금 연체</th></tr></thead>
   <tbody>${rows.map(row).join("") || `<tr><td colspan="7" class="empty">이 기간에 연체가 없어요.</td></tr>`}</tbody></table></div>
   ${clean ? `<p class="meta" style="margin:6px 0 0">연체 없는 신청자 ${clean}명</p>` : ""}`;
 }
