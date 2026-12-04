@@ -164,6 +164,7 @@ h3{font-size:14px;margin:0;font-weight:600}
 .fam-chips{margin-top:-2px;padding-left:10px;border-left:2px solid var(--accent-soft)}.cat-chip.sm{font-size:12.5px;padding:3px 10px;min-height:0;background:transparent;box-shadow:inset 0 0 0 1px var(--accent-soft)}.fam-chips .cat-chip.sm[aria-pressed="true"]{background:var(--accent);color:#fff;box-shadow:none}
 .st-table .num{text-align:right;white-space:nowrap}.st-late{cursor:pointer}.st-late.open .grp-arrow{transform:rotate(90deg)}.st-late-d td{background:var(--sunk);padding:6px 12px}.late-item{padding:4px 0;font-size:13px;cursor:pointer;white-space:normal;overflow-wrap:anywhere;line-height:1.5}
 .st-late .lt-sub{display:none;font-size:12px;color:var(--muted);font-weight:400;margin-top:2px;white-space:normal;word-break:keep-all}@media (max-width:640px){.st-table .lt-hide{display:none}.st-late .lt-sub{display:block}}.late-item:hover{text-decoration:underline}
+.row.clickable{cursor:pointer}.row.clickable:hover .main b{text-decoration:underline}
 .mine-act{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:640px){.hg-h:has(.mine-act){flex-wrap:wrap}.hg-h .mine-act{width:100%;justify-content:flex-start;margin-top:6px}}
 .lg-chips{display:flex;flex-direction:column;gap:8px}
@@ -550,6 +551,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.013", date: "2026-12-04", items: ["현황 ‘연체’ 목록의 줄을 누르면 그 신청의 세부 정보 창이 열림", "세부 정보 창에 ‘변경 이력’ 추가(장비 관리자만): 같은 신청번호 장비 전체의 신청·예약 수정·연장·장비 변경·신청 정보 수정·출고·반납 신청·반납 확인·취소와 배송·회수·이동 단계 변경을 시간순으로, 누가 했는지와 함께. 여러 대를 한 번에 처리한 기록은 한 줄로 묶음"] },
   { v: "v1.012", date: "2026-12-02", items: ["다크 모드: 통계 ‘사람별 연체’ 펼친 내역의 흰 배경·글자 안 보임 수정. 공지사항 등 몇 곳의 색을 다크 모드 색으로 맞춤", "휴대폰: 사람별 연체 표를 신청자·연체·지금 연체 3열로 줄이고, 전체 신청·비율·총 연체일·최장은 연체 칸 아래 작은 글자로. 펼친 내역은 줄바꿈"] },
   { v: "v1.011", date: "2026-12-02", items: ["[통계] ‘사람별 연체’ 표 추가: 신청자마다 연체 건수, 전체 신청, 비율, 총 연체일, 최장 연체, 지금 연체 중인 대수. 3건 이상·30% 이상이면 ‘상습’ 배지. 줄을 누르면 장비별 내역(신청번호·반납 예정일·연체일)이 펼쳐지고, 내역을 누르면 신청 창이 열림. 기간 버튼(이번 달·3개월·올해·전체)을 따름"] },
   { v: "v1.010", date: "2026-12-01", items: ["[자산]·[캘린더]에도 제품군 칩 추가: 장비가 많은 분류(SKILL)를 고르면 LIM·MU·LGH·LAAS 등으로 한 번 더 거름. 캘린더는 달력·장비별 보기 모두 적용"] },
@@ -1355,9 +1357,9 @@ function checkoutBlocked(list) {
       return `<div class="row"><div class="main"><b>${esc(e.name)}</b> <span class="mono">${esc(eqNo(e))}</span><div class="meta">앞 신청 <span class="mono">${esc(b.loan_no)}</span> · ${esc(nameOf(b.requester_id))} · 반납 예정 ${fmtD(b.due_date)} · ${b.status === "out" ? "출고 중" : "반납 확인 대기"}</div></div><button class="btn sm" data-act="loanView" data-id="${b.id}">앞 신청 보기</button></div>`; }).join("")}
     <div class="actions"><button class="btn" data-close-btn>닫기</button></div>`);
 }
-function loanLine(l, extra = "") {
+function loanLine(l, extra = "", click = false) {
   const ri = reqInfo(l);
-  return `<div class="row"><div class="main"><b>${esc(eqById(l.equipment_id)?.name || "")}</b> <span class="mono">${esc(eqNo(eqById(l.equipment_id)))}</span>
+  return `<div class="row${click ? " clickable" : ""}"${click ? ` data-act="loanView" data-id="${l.id}" role="button" tabindex="0"` : ""}><div class="main"><b>${esc(eqById(l.equipment_id)?.name || "")}</b> <span class="mono">${esc(eqNo(eqById(l.equipment_id)))}</span>
     <div class="meta">${esc(l.customer || l.purpose)} · ${esc(nameOf(l.requester_id))}${ri ? ` (${esc(ri)})` : ""} · ${fmtD(l.start_date)}–${fmtD(l.due_date)}${l.delivery ? " · 배송" : ""}</div></div>${extra}</div>`;
 }
 
@@ -1463,7 +1465,7 @@ function vHome() {
     <div class="stat ${out.length ? "alert" : ""}"><b>${out.length}</b><span>연체</span></div>
   </div>
   <div class="grid2">
-    <div class="panel"><h3>연체</h3><div class="list">${out.length ? out.map(l => loanLine(l, `<span class="pill p-bad">${daysBetween(l.due_date, t)}일 지남</span>${affectHtml(l)}`)).join("") : `<div class="empty">연체된 장비가 없어요.</div>`}</div></div>
+    <div class="panel"><h3>연체</h3><div class="list">${out.length ? out.map(l => loanLine(l, `<span class="pill p-bad">${daysBetween(l.due_date, t)}일 지남</span>${affectHtml(l)}`, true)).join("") : `<div class="empty">연체된 장비가 없어요.</div>`}</div></div>
     <div class="panel"><h3>출고 예정 (오늘·내일)</h3><div class="list">${startSoon.length ? homeCheckoutGroups(startSoon) : `<div class="empty">예정된 출고가 없어요.</div>`}</div></div>
     <div class="panel"><h3>오늘 반납 예정</h3><div class="list">${dueToday.length ? dueToday.map(l => loanLine(l)).join("") : `<div class="empty">오늘 반납 예정인 장비가 없어요.</div>`}</div></div>
     <div class="panel"><h3>반납 확인 대기</h3><div class="list">${checking.length ? checking.map(l => loanLine(l, me.isAdmin ? `<button class="btn sm pri" data-act="inspect" data-id="${l.id}">반납 확인</button>` : pill(LOAN_STATUS, l.status))).join("") : `<div class="empty">확인을 기다리는 반납이 없어요.</div>`}</div></div>
@@ -1628,7 +1630,9 @@ function loanView(id) {
         ${f("보관 위치", esc(l.return_location || e.location || "–"))}
         ${l.return_note ? f("확인 메모", pre(l.return_note), true) : ""}` : ""}
     </div></div>` : ""}
+    ${adm ? `<div class="lv-sec"><h3>변경 이력 <span class="meta" style="font-weight:400">· 같은 신청번호 장비 전체</span></h3><div class="hist" id="lvHist"><div class="ev"><span class="t"></span><span class="meta">불러오는 중…</span></div></div></div>` : ""}
     <div class="actions"><button class="btn" data-close-btn>닫기</button>${me.isAdmin && view !== "ledger" ? `<button class="btn" id="lLedger">출납 대장에서 보기</button>` : ""}${acts.join("")}</div>`, mm => {
+    const hb = $("#lvHist", mm); if (hb) loadLoanHistory(l.loan_no, hb);
     $("#lLedger", mm)?.addEventListener("click", () => { filters.ledgerQ = l.loan_no; filters.ledgerSt = "all"; lgOpen.add(l.loan_no); closeModal(); go("ledger"); });
   });
 }
@@ -1665,6 +1669,54 @@ async function loadHistory(eqId, box) {
   const loanAts = new Set(data.filter(x => x.table_name === "loans").map(x => x.at));
   const rows = data.map(ev => ({ ev, txt: histText(ev, loanAts) })).filter(r => r.txt);
   box.innerHTML = rows.length ? rows.map(({ ev, txt }) => `<div class="ev"><span class="t">${fmtT(ev.at)}</span><span>${txt}<div class="meta">${esc(ev.actor_name)}</div></span></div>`).join("")
+    : `<div class="ev"><span class="t"></span><span class="meta">기록된 이력이 없어요.</span></div>`;
+}
+
+/* ---------- 신청 변경 이력 (관리자) ---------- */
+// activity_log 에서 이 신청번호의 장비 줄(loans)과 물류(shipments) 기록을 읽어 시간순으로 보여 준다
+function loanHistText(ev, all) {
+  const d = ev.detail || {}, dt = x => x ? fmtD(String(x).slice(0, 10)) : "–";
+  if (ev.table_name === "shipments") {
+    const kind = { outbound: "배송", pickup: "회수", move: "이동" }[d.direction || all.get(ev.row_id)?.direction] || "물류";
+    if (ev.action === "insert") return `${kind} 요청 등록${d.requested_date ? ` · 희망일 ${dt(d.requested_date)}` : ""}${d.address ? ` · ${esc(d.address)}` : ""}`;
+    const parts = [];
+    if (d.status) parts.push(`${kind} 단계 → <b>${esc(((kind === "회수" ? PICK_STATUS : kind === "이동" ? MOVE_STATUS : OUT_STATUS)[d.status] || [d.status])[0])}</b>`);
+    if (d.requested_date) parts.push(`${kind} 희망일 → ${dt(d.requested_date)}`);
+    if (d.dispatch || d.carrier || d.tracking_no) parts.push(`${kind} 배차 정보 입력`);
+    if (d.address || d.recipient || d.phone) parts.push(`${kind} 받는 곳·연락처 수정`);
+    return parts.join(" · ") || null;
+  }
+  if (ev.action === "insert") return `데모 신청 · ${dt(d.start_date)}–${dt(d.due_date)} · ${esc(d.purpose || "")}${d.customer ? ` · ${esc(d.customer)}` : ""}`;
+  if (d.status === "out") return `출고${d.checkout_note ? ` · ${esc(d.checkout_note)}` : ""}`;
+  if (d.status === "checking") return `반납 신청${d.returned_at ? ` · 반납일 ${dt(kstDate(d.returned_at))}` : ""}${d.return_method ? ` · ${esc(retLabel(d))}` : ""}${d.return_self_check ? ` · 자가점검 <b>${esc(CONDS[d.return_self_check])}</b>` : ""}`;
+  if (d.status === "done") return `반납 확인 · <b>${esc(CONDS[d.return_condition] || "–")}</b>${d.return_note ? ` · ${esc(d.return_note)}` : ""}`;
+  if (d.status === "cancelled") return "예약 취소";
+  if (d.status === "reserved") return "출고 취소 → 예약으로 되돌림";
+  const parts = [];
+  if (d.start_date) parts.push(`시작일 → ${dt(d.start_date)}`);
+  if (d.due_date) parts.push(d.start_date ? `반납 예정일 → ${dt(d.due_date)}` : `<b>반납 예정일 연장</b> → ${dt(d.due_date)}`);
+  if (d.equipment_id) parts.push(`장비 변경 → ${esc(eqById(d.equipment_id)?.name || "?")} ${eqParen(eqById(d.equipment_id))}`);
+  if (d.returned_at && !d.status) parts.push(`반납일 수정 → ${dt(kstDate(d.returned_at))}`);
+  const info = { customer: "고객사", purpose: "목적", external_requester: "요청자", note: "메모", delivery: "배송 여부", requester_id: "신청자" };
+  const ch = Object.keys(info).filter(k => k in d).map(k => k === "requester_id" ? `신청자 → ${esc(nameOf(d[k]))}` : k === "delivery" ? `배송 → ${d[k] ? "예" : "아니오"}` : k === "note" ? "메모 수정" : `${info[k]} → ${esc(d[k] || "–")}`);
+  if (ch.length) parts.push(`신청 정보 수정 (${ch.join(", ")})`);
+  return parts.join(" · ") || null;
+}
+async function loadLoanHistory(no, box) {
+  const ids = loans.filter(x => x.loan_no === no).map(x => x.id), sh = shipments.filter(x => x.loan_no === no);
+  const all = new Map(sh.map(x => [x.id, x]));
+  const { data, error } = await sb.from("activity_log").select("at,actor,table_name,row_id,action,detail").in("row_id", [...ids, ...sh.map(x => x.id)]).order("at", { ascending: true }).limit(500);
+  if (!box.isConnected) return;
+  if (error) { box.innerHTML = `<div class="ev"><span class="t"></span><span class="meta">이력을 불러오지 못했어요. ${esc(errText(error))}</span></div>`; return; }
+  // 같은 시각·같은 내용(여러 대 한 번에 처리)은 한 줄로 묶는다
+  const rows = [];
+  (data || []).forEach(ev => { const txt = loanHistText(ev, all); if (!txt) return;
+    const key = ev.at.slice(0, 19) + "|" + txt, last = rows[rows.length - 1];
+    if (last && last.key === key) { last.n++; return; }
+    const eqn = ev.table_name === "loans" ? (eqById(loans.find(x => x.id === ev.row_id)?.equipment_id)?.name || "") : "";
+    rows.push({ key, ev, txt, n: 1, eqn }); });
+  const multi = ids.length > 1;
+  box.innerHTML = rows.length ? rows.map(r => `<div class="ev"><span class="t">${fmtT(r.ev.at)}</span><span>${r.txt}${multi && r.ev.table_name === "loans" ? ` <span class="meta">· ${r.n > 1 ? `${r.n}대` : esc(r.eqn)}</span>` : ""}<div class="meta">${esc(nameOf(r.ev.actor) || "시스템")}</div></span></div>`).join("")
     : `<div class="ev"><span class="t"></span><span class="meta">기록된 이력이 없어요.</span></div>`;
 }
 
