@@ -551,6 +551,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.014", date: "2026-12-04", db: "034_extend_reason.sql", items: ["반납 예정일 연장 때 ‘연장 사유’를 꼭 적도록 함. 자주 쓰는 사유 버튼(고객 일정 연장, 교육·데모 추가 등) 제공", "세부 정보 창 기간에 ‘마지막 연장 사유’, [변경 이력]의 연장 줄에 그때의 사유 표시. Teams 연장 알림에도 사유 포함"] },
   { v: "v1.013", date: "2026-12-04", items: ["현황 ‘연체’ 목록의 줄을 누르면 그 신청의 세부 정보 창이 열림", "세부 정보 창에 ‘변경 이력’ 추가(장비 관리자만): 같은 신청번호 장비 전체의 신청·예약 수정·연장·장비 변경·신청 정보 수정·출고·반납 신청·반납 확인·취소와 배송·회수·이동 단계 변경을 시간순으로, 누가 했는지와 함께. 여러 대를 한 번에 처리한 기록은 한 줄로 묶음"] },
   { v: "v1.012", date: "2026-12-02", items: ["다크 모드: 통계 ‘사람별 연체’ 펼친 내역의 흰 배경·글자 안 보임 수정. 공지사항 등 몇 곳의 색을 다크 모드 색으로 맞춤", "휴대폰: 사람별 연체 표를 신청자·연체·지금 연체 3열로 줄이고, 전체 신청·비율·총 연체일·최장은 연체 칸 아래 작은 글자로. 펼친 내역은 줄바꿈"] },
   { v: "v1.011", date: "2026-12-02", items: ["[통계] ‘사람별 연체’ 표 추가: 신청자마다 연체 건수, 전체 신청, 비율, 총 연체일, 최장 연체, 지금 연체 중인 대수. 3건 이상·30% 이상이면 ‘상습’ 배지. 줄을 누르면 장비별 내역(신청번호·반납 예정일·연체일)이 펼쳐지고, 내역을 누르면 신청 창이 열림. 기간 버튼(이번 달·3개월·올해·전체)을 따름"] },
@@ -1603,7 +1604,7 @@ function loanView(id) {
   modal(`<h2>${esc(e.name)}</h2>
     <div class="lv-sub"><span class="meta">${keyTag(e) ? keyTag(e) + " · " : ""}<span class="mono">${esc(l.loan_no)}</span></span>${isOverdue(l) ? `<span class="pill p-bad">연체 ${daysBetween(l.due_date, todayStr())}일</span>` : pill(LOAN_STATUS, l.status)}</div>
     <div class="lv-sec"><h3>신청</h3><div class="fields">
-      ${f("기간", `<span class="mono">${fmtD(l.start_date)} ~ ${fmtD(l.due_date)}</span> (${daysBetween(l.start_date, l.due_date) + 1}일)${l.extension_count ? ` · 연장 ${l.extension_count}회` : ""}`)}
+      ${f("기간", `<span class="mono">${fmtD(l.start_date)} ~ ${fmtD(l.due_date)}</span> (${daysBetween(l.start_date, l.due_date) + 1}일)${l.extension_count ? ` · 연장 ${l.extension_count}회` : ""}${l.extend_note ? `<div class="meta">마지막 연장 사유: ${esc(l.extend_note)}</div>` : ""}`)}
       ${f("신청자", esc(nameOf(l.requester_id)) + (() => { const by = loans.find(x => x.loan_no === l.loan_no && x.created_by)?.created_by; return by && by !== l.requester_id ? ` <span class="meta">(등록: ${esc(nameOf(by))})</span>` : ""; })())}
       ${f("요청자", esc(ri || "–"))}
       ${f("목적", esc(purposeText(l)))}
@@ -1694,7 +1695,7 @@ function loanHistText(ev, all) {
   if (d.status === "reserved") return "출고 취소 → 예약으로 되돌림";
   const parts = [];
   if (d.start_date) parts.push(`시작일 → ${dt(d.start_date)}`);
-  if (d.due_date) parts.push(d.start_date ? `반납 예정일 → ${dt(d.due_date)}` : `<b>반납 예정일 연장</b> → ${dt(d.due_date)}`);
+  if (d.due_date) parts.push(d.start_date ? `반납 예정일 → ${dt(d.due_date)}` : `<b>반납 예정일 연장</b> → ${dt(d.due_date)}${d.extend_note ? ` · 사유: ${esc(d.extend_note)}` : ""}`);
   if (d.equipment_id) parts.push(`장비 변경 → ${esc(eqById(d.equipment_id)?.name || "?")} ${eqParen(eqById(d.equipment_id))}`);
   if (d.returned_at && !d.status) parts.push(`반납일 수정 → ${dt(kstDate(d.returned_at))}`);
   const info = { customer: "고객사", purpose: "목적", external_requester: "요청자", note: "메모", delivery: "배송 여부", requester_id: "신청자" };
@@ -2804,6 +2805,7 @@ async function submitRequest() {
   } catch (e) { btn.disabled = false; show(errText(e)); await refresh(true); }
 }
 
+const EXT_REASONS = ["고객 일정 연장", "교육·데모 추가", "반납 일정 조율 중", "배송·회수 지연", "다음 일정에 바로 사용"];
 function extend(l0, group) {
   // 여러 대면 가장 늦은 반납 예정일·가장 이른 시작일 기준으로 한 번에 연장한다
   const g = group && group.length ? group : [l0];
@@ -2811,15 +2813,20 @@ function extend(l0, group) {
   modal(`<h2>반납 예정일 연장</h2><p class="meta">${g.length > 1 ? `장비 ${g.length}대` : esc(eqById(l.equipment_id)?.name)} · 현재 반납 예정일 ${fmtD(l.due_date)}</p>
     <label class="f"><span>새 반납 예정일</span><input type="date" id="xDue" value="${esc(me.isAdmin || addDays(l.due_date, 3) <= addMonth1(l.start_date) ? addDays(l.due_date, 3) : addMonth1(l.start_date))}" min="${esc(addDays(l.due_date, 1))}" ${me.isAdmin ? "" : `max="${addMonth1(l.start_date)}"`}></label>
     <div class="meta">${me.isAdmin ? "관리자는 1달을 넘겨 연장할 수 있어요." : `시작일부터 1달(${fullD(addMonth1(l.start_date))})까지 연장할 수 있어요.`}</div>
+    <label class="f req" style="margin-top:10px"><span>연장 사유</span><textarea id="xWhy" rows="2" maxlength="300" placeholder="예: 고객 교육 일정이 이틀 늘어났어요"></textarea></label>
+    <div class="cat-chips" style="margin-top:6px">${EXT_REASONS.map(r => `<button type="button" class="cat-chip sm" data-why="${esc(r)}">${esc(r)}</button>`).join("")}</div>
     <div class="notice bad" id="xErr" hidden></div>
     <div class="actions"><button class="btn" data-close-btn>닫기</button><button class="btn pri" id="xOk">연장</button></div>`, m => {
-    const b = $("#xOk", m);
+    const b = $("#xOk", m), why = $("#xWhy", m);
+    m.querySelectorAll("[data-why]").forEach(c => c.addEventListener("click", () => { why.value = why.value.trim() ? `${why.value.trim()} / ${c.dataset.why}` : c.dataset.why; why.focus(); }));
     b.addEventListener("click", async () => {
       const nd = $("#xDue").value, err = $("#xErr"); err.hidden = true;
       if (!nd || nd <= l.due_date) { err.textContent = "지금 반납 예정일보다 뒤 날짜를 골라 주세요."; err.hidden = false; return; }
+      const reason = why.value.trim();
+      if (!reason) { err.textContent = "연장 사유를 적어 주세요."; err.hidden = false; why.focus(); return; }
       if (!me.isAdmin && nd > addMonth1(l.start_date)) { err.textContent = `연장은 시작일부터 1달(${fullD(addMonth1(l.start_date))})까지 할 수 있어요. 더 길게 쓰려면 장비 관리자에게 요청해 주세요.`; err.hidden = false; return; }
       b.disabled = true;
-      const { error } = await sb.from("loans").update({ due_date: nd }).in("id", g.map(x => x.id));
+      const { error } = await sb.from("loans").update({ due_date: nd, extend_note: reason }).in("id", g.map(x => x.id));
       b.disabled = false;
       if (error) { err.textContent = errText(error); err.hidden = false; return; }
       closeModal(); toast("반납 예정일을 연장했어요."); await refresh();
