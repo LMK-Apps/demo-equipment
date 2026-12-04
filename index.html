@@ -110,6 +110,11 @@ h3{font-size:14px;margin:0;font-weight:600}
 .step.cur{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .step:disabled{cursor:default}
 .linkbtn{font:inherit;font-size:inherit;border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
+.addr-tools{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:5px;font-size:12.5px}
+.maplinks{white-space:nowrap;font-size:12px}.maplinks a{color:var(--accent);margin-left:6px}
+.pc-ov{position:fixed;inset:0;z-index:40;background:rgba(10,14,12,.45);display:flex;align-items:center;justify-content:center;padding:16px}
+.pc-box{background:var(--surface);border-radius:12px;width:min(520px,100%);height:min(560px,calc(100% - 32px));display:flex;flex-direction:column;overflow:hidden}
+.pc-h{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-bottom:1px solid var(--line)}.pc-body{flex:1;min-height:0}
 .meta{font-size:12px;color:var(--muted)}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12.5px}
 .empty{color:var(--muted);font-size:13px;padding:10px 0}
@@ -551,6 +556,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.015", date: "2026-12-04", items: ["배송·회수·이동 정보 입력: 받는 사람 이름을 고르면 지난 배송 기록의 연락처·주소가 빈칸에 자동으로 채워짐 (신청자는 내 신청 기록, 장비 관리자는 전체 기록. 90일 지나 지운 기록은 제외)", "주소 칸 아래 [주소 검색](카카오 우편번호) [네이버 지도] [카카오맵] 추가. 세부 정보 창·물류 화면의 주소 옆에도 지도 링크 표시"] },
   { v: "v1.014", date: "2026-12-04", db: "034_extend_reason.sql", items: ["반납 예정일 연장 때 ‘연장 사유’를 꼭 적도록 함. 자주 쓰는 사유 버튼(고객 일정 연장, 교육·데모 추가 등) 제공", "세부 정보 창 기간에 ‘마지막 연장 사유’, [변경 이력]의 연장 줄에 그때의 사유 표시. Teams 연장 알림에도 사유 포함"] },
   { v: "v1.013", date: "2026-12-04", items: ["현황 ‘연체’ 목록의 줄을 누르면 그 신청의 세부 정보 창이 열림", "세부 정보 창에 ‘변경 이력’ 추가(장비 관리자만): 같은 신청번호 장비 전체의 신청·예약 수정·연장·장비 변경·신청 정보 수정·출고·반납 신청·반납 확인·취소와 배송·회수·이동 단계 변경을 시간순으로, 누가 했는지와 함께. 여러 대를 한 번에 처리한 기록은 한 줄로 묶음"] },
   { v: "v1.012", date: "2026-12-02", items: ["다크 모드: 통계 ‘사람별 연체’ 펼친 내역의 흰 배경·글자 안 보임 수정. 공지사항 등 몇 곳의 색을 다크 모드 색으로 맞춤", "휴대폰: 사람별 연체 표를 신청자·연체·지금 연체 3열로 줄이고, 전체 신청·비율·총 연체일·최장은 연체 칸 아래 작은 글자로. 펼친 내역은 줄바꿈"] },
@@ -1600,7 +1606,7 @@ function loanView(id) {
   if (adm && ["out", "checking", "done"].includes(l.status)) acts.push(btn("infoEdit", "신청 정보 수정"));
   const f = (label, val, wide) => `<div${wide ? ` class="wide"` : ""}><div class="meta">${label}</div><div>${val}</div></div>`;
   const pre = t => `<span style="white-space:pre-wrap">${esc(t)}</span>`;
-  const shipTxt = (x, map) => shipMissing(x) ? `${esc(map[x.status]?.[0] || x.status)} · <span class="pill p-warn">배송 정보 입력 전</span>` : `${esc(map[x.status]?.[0] || x.status)} · ${esc(x.recipient || "")} ${esc(x.phone || "")} · ${esc(x.address || "")}${x.requested_date ? ` · 희망일 ${fmtD(x.requested_date)}` : ""}${x.tracking_no ? ` · 운송장 <span class="mono">${esc(x.carrier || "")} ${esc(x.tracking_no)}</span>` : ""}`;
+  const shipTxt = (x, map) => shipMissing(x) ? `${esc(map[x.status]?.[0] || x.status)} · <span class="pill p-warn">배송 정보 입력 전</span>` : `${esc(map[x.status]?.[0] || x.status)} · ${esc(x.recipient || "")} ${esc(x.phone || "")} · ${esc(x.address || "")}${mapLinks(x.address)}${x.requested_date ? ` · 희망일 ${fmtD(x.requested_date)}` : ""}${x.tracking_no ? ` · 운송장 <span class="mono">${esc(x.carrier || "")} ${esc(x.tracking_no)}</span>` : ""}`;
   modal(`<h2>${esc(e.name)}</h2>
     <div class="lv-sub"><span class="meta">${keyTag(e) ? keyTag(e) + " · " : ""}<span class="mono">${esc(l.loan_no)}</span></span>${isOverdue(l) ? `<span class="pill p-bad">연체 ${daysBetween(l.due_date, todayStr())}일</span>` : pill(LOAN_STATUS, l.status)}</div>
     <div class="lv-sec"><h3>신청</h3><div class="fields">
@@ -1617,7 +1623,7 @@ function loanView(id) {
       ${f("출고", l.checkout_at ? `<span class="mono">${fmtT(l.checkout_at)}</span>` : "아직 출고 전")}
       ${l.checkout_note ? f("출고 메모", pre(l.checkout_note), true) : ""}
       ${f("배송", !l.delivery ? "직접 수령" : o ? shipTxt(o, OUT_STATUS) : "배송 (배송 정보는 신청한 본인과 장비 관리자만 볼 수 있어요)", true)}
-      ${movesOf(l.loan_no).map((m, i) => f(`이동 ${i + 1}`, `${esc(MOVE_STATUS[m.status]?.[0] || m.status)} · ${esc(m.origin_address)} → ${esc(m.address)} · ${esc(m.recipient)} ${esc(m.phone)}${m.requested_date ? ` · 희망일 ${fmtD(m.requested_date)}` : ""}`, true)).join("")}
+      ${movesOf(l.loan_no).map((m, i) => f(`이동 ${i + 1}`, `${esc(MOVE_STATUS[m.status]?.[0] || m.status)} · ${esc(m.origin_address)} → ${esc(m.address)}${mapLinks(m.address)} · ${esc(m.recipient)} ${esc(m.phone)}${m.requested_date ? ` · 희망일 ${fmtD(m.requested_date)}` : ""}`, true)).join("")}
     </div></div>
     ${l.return_method || l.returned_at ? `<div class="lv-sec"><h3>반납</h3><div class="fields">
       ${f("반납 방법", esc(retLabel(l) || "–"))}
@@ -2280,14 +2286,14 @@ function vShip() {
         <div class="meta">${g.map(x => `${esc(eqById(x.equipment_id)?.name)} ${eqParen(eqById(x.equipment_id))}`).join(", ")}</div></div>
         ${[...new Set(g.map(x => x.status))].map(k => pill(LOAN_STATUS, k)).join(" ")}</div>
       ${!o.id && !p ? "" : shipMissing(o) ? `<div class="notice">배송 정보(수령인·연락처·주소·도착 희망일)가 아직 없어요.${me.isAdmin ? ` <button class="linkbtn" data-act="shipEdit" data-sid="${o.id}">지금 입력</button>` : canEditRes(l) ? ` <button class="linkbtn" data-act="editRes" data-id="${l.id}">예약 수정에서 입력</button>` : " 장비 관리자에게 알려 주세요."}</div>`
-        : `<div class="meta">${o.id ? "수령" : "회수 담당"} ${esc(c.recipient)} · ${esc(c.phone)} · ${esc(c.address)}</div>`}
+        : `<div class="meta">${o.id ? "수령" : "회수 담당"} ${esc(c.recipient)} · ${esc(c.phone)} · ${esc(c.address)}${mapLinks(c.address)}</div>`}
       ${o.id ? `<div class="row"><div class="main"><b>출고 배송</b><div class="meta">도착 희망 ${fmtD(o.requested_date)}${trackTxt(o)}</div></div>
         ${me.isAdmin || l.requester_id === me.id ? `<button class="btn sm" data-act="mail" data-no="${esc(l.loan_no)}" data-dir="outbound">물류 요청 메시지</button>` : ""}
         <div class="steps-line">${!me.isAdmin && o.status === "in_transit" && l.requester_id === me.id ? `<button class="btn sm pri" data-act="shipArrive" data-sid="${o.id}">받았어요 · 도착 확인</button>` : ""}${steps(o, OUT_STEPS, OUT_STATUS)}</div></div>` : ""}
       ${p ? `<div class="row"><div class="main"><b>회수</b><div class="meta">회수 희망 ${fmtD(p.requested_date)}${trackTxt(p)}</div></div>
         ${me.isAdmin || l.requester_id === me.id ? `<button class="btn sm" data-act="mail" data-no="${esc(l.loan_no)}" data-dir="pickup">회수 요청 메시지</button>` : ""}
         <div class="steps-line">${["cancelled", "scheduled"].includes(p.status) ? pill(PICK_STATUS, p.status) : steps(p, PICK_STEPS, PICK_STATUS)}</div></div>` : ""}
-      ${movesOf(l.loan_no).filter(m => m.status !== "cancelled").map((m, i) => `<div class="row"><div class="main"><b>이동 ${i + 1}</b><div class="meta">${esc(m.origin_address)} → <b>${esc(m.address)}</b> · 받는 사람 ${esc(m.recipient)} ${esc(m.phone)}</div><div class="meta">도착 희망 ${fmtD(m.requested_date)}${m.memo ? ` · ${esc(m.memo)}` : ""}${trackTxt(m)}${openMove(m) && (me.isAdmin || m.status === "pending") ? ` · <button class="linkbtn" data-act="moveCancel" data-sid="${m.id}">이동 취소</button>` : ""}</div></div>
+      ${movesOf(l.loan_no).filter(m => m.status !== "cancelled").map((m, i) => `<div class="row"><div class="main"><b>이동 ${i + 1}</b><div class="meta">${esc(m.origin_address)} → <b>${esc(m.address)}</b>${mapLinks(m.address)} · 받는 사람 ${esc(m.recipient)} ${esc(m.phone)}</div><div class="meta">도착 희망 ${fmtD(m.requested_date)}${m.memo ? ` · ${esc(m.memo)}` : ""}${trackTxt(m)}${openMove(m) && (me.isAdmin || m.status === "pending") ? ` · <button class="linkbtn" data-act="moveCancel" data-sid="${m.id}">이동 취소</button>` : ""}</div></div>
         ${me.isAdmin || l.requester_id === me.id ? `<button class="btn sm" data-act="mail" data-no="${esc(l.loan_no)}" data-dir="move" data-sid="${m.id}">이동 요청 메시지</button>` : ""}
         <div class="steps-line">${!me.isAdmin && m.status === "in_transit" && l.requester_id === me.id ? `<button class="btn sm pri" data-act="shipArrive" data-sid="${m.id}">받았어요 · 도착 확인</button>` : ""}${steps(m, OUT_STEPS, MOVE_STATUS)}</div></div>`).join("")}
     </div>`;
@@ -2607,6 +2613,91 @@ function printLabels(rows, skip, cut, fmt = labelFmt()) {
 }
 
 /* ---------- 모달 ---------- */
+/* ---------- 연락처 자동 완성 · 주소 검색 · 지도 열기 ----------
+   연락처 목록은 내가 볼 수 있는 배송 기록(관리자: 전체, 신청자: 내 신청)에서 만든다. 90일 지나 지운 기록은 빠진다. */
+const CT_FIELDS = [["sName", "sPhone", "sAddr"], ["rpName", "rpPhone", "rpAddr"], ["mvN", "mvP", "mvA"], ["mvON", "mvOP", "mvOA"], ["cRcp", "cPhone", "cAddr"], ["oName", "oPhone", "oAddr"], ["dOffN", "dOffP", ""]];
+const ADDR_IDS = new Set(CT_FIELDS.map(f => f[2]).filter(Boolean));
+const okVal = v => !!v && String(v).trim() !== "" && v !== "(삭제됨)";
+function contactBook() {
+  const m = new Map();
+  const add = (name, phone, addr, t) => {
+    if (!okVal(name) || !okVal(phone)) return;
+    name = name.trim(); const k = name.replace(/\s+/g, ""), o = m.get(k), a = okVal(addr) ? addr.trim() : "";
+    if (!o) return m.set(k, { name, phone: phone.trim(), addr: a, t });
+    if (t >= o.t) Object.assign(o, { name, phone: phone.trim(), addr: a || o.addr, t }); else if (!o.addr && a) o.addr = a;
+  };
+  shipments.forEach(x => { const t = x.updated_at || x.created_at || "", d = DSP(x);
+    add(x.recipient, x.phone, x.address, t); add(x.origin_name, x.origin_phone, x.origin_address, t); add(d.office_name, d.office_phone, "", t); });
+  return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, "ko"));
+}
+const mapUrl = (kind, a) => kind === "naver" ? `https://map.naver.com/p/search/${encodeURIComponent(a)}` : `https://map.kakao.com/link/search/${encodeURIComponent(a)}`;
+// 화면에 보이는 주소 옆 지도 링크
+const mapLinks = a => okVal(a) ? ` <span class="maplinks"><a href="${esc(mapUrl("naver", a))}" target="_blank" rel="noopener">네이버 지도</a><a href="${esc(mapUrl("kakao", a))}" target="_blank" rel="noopener">카카오맵</a></span>` : "";
+function enhanceForms(root) {
+  if (!root.querySelectorAll) return;
+  let list = null;
+  CT_FIELDS.forEach(([n, ph, ad]) => {
+    const ne = root.id === n ? root : root.querySelector("#" + n);
+    if (ne && !ne.dataset.ct) {
+      ne.dataset.ct = "1"; ne.setAttribute("list", "ctList"); ne.setAttribute("autocomplete", "off");
+      list = list || contactBook();
+      const pick = () => {
+        const v = ne.value.replace(/\s+/g, ""); if (!v) return;
+        const c = list.find(x => x.name.replace(/\s+/g, "") === v) || contactBook().find(x => x.name.replace(/\s+/g, "") === v); if (!c) return;
+        const box = ne.closest(".modal") || document; let done = false;
+        [[ph, c.phone], [ad, c.addr]].forEach(([id, val]) => { const el = id && box.querySelector("#" + id);
+          if (!el || el.disabled || !val || el.value.trim() === val) return;
+          if (el.value.trim() && el.dataset.auto !== "1") return;
+          el.value = val; el.dataset.auto = "1"; el.dispatchEvent(new Event("input", { bubbles: true })); done = true; });
+        if (done) toast("지난 배송 기록의 연락처로 채웠어요. 맞는지 확인해 주세요.");
+      };
+      ne.addEventListener("change", pick); ne.addEventListener("input", e => { if (!e.inputType || e.inputType === "insertReplacementText") pick(); });
+    }
+    [ph, ad].forEach(id => { const el = id && (root.id === id ? root : root.querySelector("#" + id));
+      if (el && !el.dataset.ctw) { el.dataset.ctw = "1"; el.addEventListener("input", e => { if (e.isTrusted) delete el.dataset.auto; }); } });
+  });
+  ADDR_IDS.forEach(id => {
+    const el = root.id === id ? root : root.querySelector("#" + id);
+    if (!el || el.dataset.addr) return; el.dataset.addr = "1";
+    const t = document.createElement("div"); t.className = "addr-tools";
+    t.innerHTML = `<button type="button" class="linkbtn" data-addr-find>주소 검색</button><button type="button" class="linkbtn" data-addr-map="naver">네이버 지도</button><button type="button" class="linkbtn" data-addr-map="kakao">카카오맵</button>`;
+    el.insertAdjacentElement("afterend", t);
+  });
+  if (list) { let dl = document.getElementById("ctList"); if (!dl) { dl = document.createElement("datalist"); dl.id = "ctList"; document.body.appendChild(dl); }
+    dl.innerHTML = list.map(c => `<option value="${esc(c.name)}">${esc(c.phone)}${c.addr ? ` · ${esc(c.addr)}` : ""}</option>`).join(""); }
+}
+new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => n.nodeType === 1 && enhanceForms(n)); }).observe(document.body, { childList: true, subtree: true });
+let pcLoad = null;
+const loadPostcode = () => pcLoad || (pcLoad = new Promise((ok, no) => {
+  const sc = document.createElement("script"); sc.src = "https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
+  sc.onload = () => window.daum?.Postcode ? ok() : (pcLoad = null, no()); sc.onerror = () => { pcLoad = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
+async function findAddr(input) {
+  if (input.disabled) return toast("이 주소는 여기서 바꿀 수 없어요.");
+  try { await loadPostcode(); } catch { return toast("주소 검색을 열 수 없어요. 주소를 직접 입력해 주세요."); }
+  const ov = document.createElement("div"); ov.className = "pc-ov";
+  ov.innerHTML = `<div class="pc-box" role="dialog" aria-modal="true"><div class="pc-h"><b>주소 검색</b><button type="button" class="icon-btn" aria-label="닫기">✕</button></div><div class="pc-body"></div></div>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  ov.querySelector(".pc-h button").addEventListener("click", close);
+  ov.addEventListener("click", e => { if (e.target === ov) close(); });
+  new window.daum.Postcode({ width: "100%", height: "100%", oncomplete: d => {
+    const a = (d.roadAddress || d.jibunAddress || d.address || "") + (d.buildingName ? ` (${d.buildingName})` : "");
+    close(); input.value = a + " "; delete input.dataset.auto; input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
+    toast("상세 주소(동·호수, 층)를 이어서 적어 주세요.");
+  } }).embed(ov.querySelector(".pc-body"));
+}
+// 지도 링크는 줄 클릭(상세 열기)으로 번지지 않게 먼저 받는다. 입력 칸 옆 버튼도 여기서 처리한다.
+document.addEventListener("click", e => {
+  if (e.target.closest(".maplinks a")) return e.stopPropagation();
+  const f = e.target.closest("[data-addr-find]"), mp = e.target.closest("[data-addr-map]");
+  if (!f && !mp) return;
+  e.preventDefault(); e.stopPropagation();
+  const input = (f || mp).closest(".addr-tools").previousElementSibling;
+  if (f) return findAddr(input);
+  const a = input.value.trim(); if (!a) return toast("주소를 먼저 입력해 주세요.");
+  window.open(mapUrl(mp.dataset.addrMap, a), "_blank", "noopener");
+}, true);
 function modal(html, onMount) {
   const root = $("#modalRoot");
   const x = html.includes('class="flow"') ? "" : `<button class="icon-btn modal-x" data-close-btn aria-label="닫기">✕</button>`;
@@ -2921,7 +3012,7 @@ function returnForm(l) {
     </section>
     <section data-step="pickup" hidden>
       <p class="flow-k">물류사 회수</p><h2 class="flow-q">회수 정보를 확인해 주세요</h2>
-      ${pickLocked ? `<div class="flow-box">${esc(pick.recipient)} · ${esc(pick.phone)}<br>${esc(pick.address)}${pick.requested_date ? `<br>회수 희망일 ${fmtD(pick.requested_date)}` : ""}</div>
+      ${pickLocked ? `<div class="flow-box">${esc(pick.recipient)} · ${esc(pick.phone)}<br>${esc(pick.address)}${mapLinks(pick.address)}${pick.requested_date ? `<br>회수 희망일 ${fmtD(pick.requested_date)}` : ""}</div>
         <p class="meta">이미 물류사에 회수를 요청했어요. 회수 정보를 바꾸려면 장비 관리자에게 알려 주세요.</p>` : `
         ${pick ? `<p class="meta">배송 신청 때 적은 회수 정보예요. 바뀌었으면 고쳐 주세요.</p>` : ""}
         <p class="meta" id="rpBundle"></p>
