@@ -556,6 +556,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.016", date: "2026-12-07", items: ["주소 검색: 카카오 우편번호 스크립트 주소를 t1.daumcdn.net에서 t1.kakaocdn.net으로 변경 (옛 주소는 2026년 12월 말 종료). 새 이름 kakao.Postcode를 먼저 쓰고, 없으면 daum.Postcode를 씀"] },
   { v: "v1.015", date: "2026-12-04", items: ["배송·회수·이동 정보 입력: 받는 사람 이름을 고르면 지난 배송 기록의 연락처·주소가 빈칸에 자동으로 채워짐 (신청자는 내 신청 기록, 장비 관리자는 전체 기록. 90일 지나 지운 기록은 제외)", "주소 칸 아래 [주소 검색](카카오 우편번호) [네이버 지도] [카카오맵] 추가. 세부 정보 창·물류 화면의 주소 옆에도 지도 링크 표시"] },
   { v: "v1.014", date: "2026-12-04", db: "034_extend_reason.sql", items: ["반납 예정일 연장 때 ‘연장 사유’를 꼭 적도록 함. 자주 쓰는 사유 버튼(고객 일정 연장, 교육·데모 추가 등) 제공", "세부 정보 창 기간에 ‘마지막 연장 사유’, [변경 이력]의 연장 줄에 그때의 사유 표시. Teams 연장 알림에도 사유 포함"] },
   { v: "v1.013", date: "2026-12-04", items: ["현황 ‘연체’ 목록의 줄을 누르면 그 신청의 세부 정보 창이 열림", "세부 정보 창에 ‘변경 이력’ 추가(장비 관리자만): 같은 신청번호 장비 전체의 신청·예약 수정·연장·장비 변경·신청 정보 수정·출고·반납 신청·반납 확인·취소와 배송·회수·이동 단계 변경을 시간순으로, 누가 했는지와 함께. 여러 대를 한 번에 처리한 기록은 한 줄로 묶음"] },
@@ -2668,9 +2669,10 @@ function enhanceForms(root) {
 }
 new MutationObserver(ms => { for (const m of ms) m.addedNodes.forEach(n => n.nodeType === 1 && enhanceForms(n)); }).observe(document.body, { childList: true, subtree: true });
 let pcLoad = null;
+const PC = () => window.kakao?.Postcode || window.daum?.Postcode; // 카카오 새 이름(kakao) 우선, 예전 이름(daum) 대비
 const loadPostcode = () => pcLoad || (pcLoad = new Promise((ok, no) => {
-  const sc = document.createElement("script"); sc.src = "https://t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
-  sc.onload = () => window.daum?.Postcode ? ok() : (pcLoad = null, no()); sc.onerror = () => { pcLoad = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
+  const sc = document.createElement("script"); sc.src = "https://t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js";
+  sc.onload = () => PC() ? ok() : (pcLoad = null, no()); sc.onerror = () => { pcLoad = null; sc.remove(); no(); }; document.head.appendChild(sc); }));
 async function findAddr(input) {
   if (input.disabled) return toast("이 주소는 여기서 바꿀 수 없어요.");
   try { await loadPostcode(); } catch { return toast("주소 검색을 열 수 없어요. 주소를 직접 입력해 주세요."); }
@@ -2680,7 +2682,7 @@ async function findAddr(input) {
   const close = () => ov.remove();
   ov.querySelector(".pc-h button").addEventListener("click", close);
   ov.addEventListener("click", e => { if (e.target === ov) close(); });
-  new window.daum.Postcode({ width: "100%", height: "100%", oncomplete: d => {
+  new (PC())({ width: "100%", height: "100%", oncomplete: d => {
     const a = (d.roadAddress || d.jibunAddress || d.address || "") + (d.buildingName ? ` (${d.buildingName})` : "");
     close(); input.value = a + " "; delete input.dataset.auto; input.dispatchEvent(new Event("input", { bubbles: true }));
     input.focus(); try { input.setSelectionRange(input.value.length, input.value.length); } catch {}
