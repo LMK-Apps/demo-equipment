@@ -557,6 +557,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.018", date: "2026-12-18", items: ["장비 [수정]에서 상태를 사용 가능·구성품 누락·사용 불가로 바꾸면 ‘최근 점검’도 같이 바뀜 (정상·구성품 누락·파손 또는 수리 필요, 관리자 확인, 메모에 상태 변경 기록). 장비 상태와 최근 점검이 서로 다르게 보이던 문제 해결"] },
   { v: "v1.017", date: "2026-12-18", items: ["[자산] 폰 화면: 분류 버튼과 QR 찍기·여러 대 선택·장비 등록 버튼 사이의 큰 빈 공간을 없앰"] },
   { v: "v1.016", date: "2026-12-07", items: ["주소 검색: 카카오 우편번호 스크립트 주소를 t1.daumcdn.net에서 t1.kakaocdn.net으로 변경 (옛 주소는 2026년 12월 말 종료). 새 이름 kakao.Postcode를 먼저 쓰고, 없으면 daum.Postcode를 씀"] },
   { v: "v1.015", date: "2026-12-04", items: ["배송·회수·이동 정보 입력: 받는 사람 이름을 고르면 지난 배송 기록의 연락처·주소가 빈칸에 자동으로 채워짐 (신청자는 내 신청 기록, 장비 관리자는 전체 기록. 90일 지나 지운 기록은 제외)", "주소 칸 아래 [주소 검색](카카오 우편번호) [네이버 지도] [카카오맵] 추가. 세부 정보 창·물류 화면의 주소 옆에도 지도 링크 표시"] },
@@ -2758,7 +2759,7 @@ function eqForm(e, defCat) {
       <label class="f"><span>분류</span><select id="eCat">${CATS.map(c => `<option value="${esc(c)}" ${e.category === c ? "selected" : ""}>${esc(catName(c))}</option>`).join("")}</select></label>
       <label class="f"><span>보관 위치</span><select id="eLoc">${LOCS.map(c => `<option ${e.location === c ? "selected" : ""}>${c}</option>`).join("")}<option value="__etc" ${isEtc ? "selected" : ""}>기타 (직접 기록)</option></select></label>
       <label class="f" id="eLocEtcWrap" ${isEtc ? "" : "hidden"}><span>기타 위치</span><input id="eLocEtc" value="${esc(isEtc ? e.location : "")}" placeholder="예: OO병원 시뮬레이션센터"></label>
-      <label class="f"><span>상태</span><select id="eSt">${Object.entries(EQ_STATUS).map(([k, [t]]) => `<option value="${k}" ${e.status === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label class="f"><span>상태</span><select id="eSt">${Object.entries(EQ_STATUS).map(([k, [t]]) => `<option value="${k}" ${e.status === k ? "selected" : ""}>${t}</option>`).join("")}</select>${e.id ? `<span class="meta" style="font-size:12px">상태를 바꾸면 ‘최근 점검’도 같이 바뀌어요.</span>` : ""}</label>
       <label class="f wide"><span>구성품 (반납 점검 기준)</span><textarea id="eComp" placeholder="본체, 충전기, 케이스 …">${esc(e.components)}</textarea></label>
       <label class="f wide"><span>관리 메모</span><textarea id="eNote">${esc(e.note)}</textarea></label>
       <div class="notice bad wide" id="eErr" hidden></div>
@@ -2773,6 +2774,11 @@ function eqForm(e, defCat) {
       const err = $("#eErr"); err.hidden = true;
       if (!d.name) { err.textContent = "제품명을 입력해 주세요."; err.hidden = false; return; }
       if (!d.location) { err.textContent = "기타를 골랐다면 위치를 직접 입력해 주세요."; err.hidden = false; return; }
+      // 상태를 직접 바꿨는데 최근 점검 결과와 맞지 않으면 최근 점검도 같이 바꾼다 (두 곳이 서로 다르게 보이지 않게)
+      const ST2COND = { available: "ok", partial: "missing", repair: "broken" };
+      if (e.id && d.status !== e.status && ST2COND[d.status] && (!e.last_check || verdictOf(e.last_check) !== (d.status === "available" ? "ok" : d.status)))
+        Object.assign(d, { last_check: ST2COND[d.status], last_check_source: "admin", last_check_by: me.id, last_check_at: new Date().toISOString(),
+          last_check_note: `장비 정보 수정에서 상태를 ‘${EQ_STATUS[d.status][0]}’(으)로 바꿈` });
       busy($("#eSave"), async () => {
         if (e.id) await must(sb.from("equipment").update(d).eq("id", e.id));
         else await must(sb.from("equipment").insert(d));
