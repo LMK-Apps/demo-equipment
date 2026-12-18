@@ -124,7 +124,8 @@ h3{font-size:14px;margin:0;font-weight:600}
 .chip-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .chip-bar>.chip-acts{margin:0 0 0 auto}
 .chip-bar>.cat-chips{flex:1 1 360px}
-@media (max-width:640px){.chip-bar{flex-direction:column;align-items:stretch}.chip-bar>.cat-chips{flex:none}.chip-bar>.chip-acts{justify-content:flex-end}}
+.chip-bar>.chip-col{flex:1 1 360px;display:flex;flex-direction:column;gap:6px}
+@media (max-width:640px){.chip-bar{flex-direction:column;align-items:stretch}.chip-bar>.cat-chips,.chip-bar>.chip-col{flex:none}.chip-bar>.chip-acts{justify-content:flex-end}}
 .cat-chip{font:inherit;font-size:13.5px;font-weight:500;border:0;border-radius:99px;padding:5px 12px;background:var(--accent-soft);color:var(--accent);cursor:pointer;display:inline-flex;gap:5px;align-items:center}
 .cat-chip:hover{filter:brightness(.96)}
 .cat-chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);font-weight:600}
@@ -556,6 +557,7 @@ const SUPABASE_URL = "https://srlbifddjrqjdzqtxesh.supabase.co";
 const SUPABASE_KEY = "sb_publishable_W5dt6MuskUKETmLtqdxMUg_yYuAnIgy";
 /* 버전 기록: 고칠 때마다 맨 위에 한 줄 추가한다. 화면의 버전 번호는 첫 항목에서 자동으로 읽는다. */
 const CHANGELOG = [
+  { v: "v1.017", date: "2026-12-18", items: ["[자산] 폰 화면: 분류 버튼과 QR 찍기·여러 대 선택·장비 등록 버튼 사이의 큰 빈 공간을 없앰"] },
   { v: "v1.016", date: "2026-12-07", items: ["주소 검색: 카카오 우편번호 스크립트 주소를 t1.daumcdn.net에서 t1.kakaocdn.net으로 변경 (옛 주소는 2026년 12월 말 종료). 새 이름 kakao.Postcode를 먼저 쓰고, 없으면 daum.Postcode를 씀"] },
   { v: "v1.015", date: "2026-12-04", items: ["배송·회수·이동 정보 입력: 받는 사람 이름을 고르면 지난 배송 기록의 연락처·주소가 빈칸에 자동으로 채워짐 (신청자는 내 신청 기록, 장비 관리자는 전체 기록. 90일 지나 지운 기록은 제외)", "주소 칸 아래 [주소 검색](카카오 우편번호) [네이버 지도] [카카오맵] 추가. 세부 정보 창·물류 화면의 주소 옆에도 지도 링크 표시"] },
   { v: "v1.014", date: "2026-12-04", db: "034_extend_reason.sql", items: ["반납 예정일 연장 때 ‘연장 사유’를 꼭 적도록 함. 자주 쓰는 사유 버튼(고객 일정 연장, 교육·데모 추가 등) 제공", "세부 정보 창 기간에 ‘마지막 연장 사유’, [변경 이력]의 연장 줄에 그때의 사유 표시. Teams 연장 알림에도 사유 포함"] },
@@ -1878,7 +1880,7 @@ function vEquip() {
     <select id="eqLoc"><option value="">전체 위치</option>${[...LOCS, "기타"].map(c => `<option ${filters.eqLoc === c ? "selected" : ""}>${c}</option>`).join("")}</select>
     <button class="btn" data-act="eqReset" ${anyF ? "" : "disabled"}>필터 초기화</button>
   </div>
-  <div class="chip-bar"><div style="flex:1 1 360px;display:flex;flex-direction:column;gap:6px">${catChips("eq", filters.eqCat)}${famChips(filters.eqCat, "eq", filters.eqFam)}</div>
+  <div class="chip-bar"><div class="chip-col">${catChips("eq", filters.eqCat)}${famChips(filters.eqCat, "eq", filters.eqFam)}</div>
     <div class="toolbar chip-acts"><button class="btn" data-act="scanQR">QR 찍기</button>${me.isAdmin ? `<button class="btn" data-act="eqSelMode">${eqSel ? "선택 끝내기" : "여러 대 선택"}</button><button class="btn pri" data-act="eqNew">장비 등록</button>` : ""}</div></div>
   ${anyF ? `<p class="meta" style="margin:-4px 0 0">${list.length}대 표시 중${filters.eqSt ? ` · ${esc(EQ_STATUS[filters.eqSt]?.[0] || filters.eqSt)}만` : ""}${xTest ? (filters.eqX === "nocheck" ? " · 관리자 점검 없음만" : " · 자산번호 없음만") : ""}</p>` : ""}
   ${equipment.length === 0 ? `<div class="panel"><div class="empty">아직 등록된 장비가 없어요. ${me.isAdmin ? "‘장비 등록’으로 첫 장비를 추가해 주세요." : "장비 관리자가 장비를 등록하면 여기에 나타나요."}</div></div>` : `
